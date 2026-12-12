@@ -1,5 +1,30 @@
 # loro-crdt-map
 
+## 1.21.0
+
+### Minor Changes
+
+- 17b4b40: Shrink `loro-crdt` WASM binary size by nearly 50% while preserving the full public API and `loro-crdt-map` v3 source maps (`bundler/loro_wasm_bg.wasm`: `Raw` 4,270.68 KB -> 2,189.19 KB `-48.74%`, `Gzip` 1,450.69 KB -> 897.88 KB `-38.11%`, `gzip -9` 895.78 KB, `Brotli` 1,008.45 KB -> 719.76 KB `-28.63%`).
+
+  - Configure `[profile.wasm-release]` (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`), `cargo rustc --crate-type cdylib`, `wasm-opt -Oz` pass tuning, and DWARF stripping in release builds while preserving `loro-crdt-map` v3 source maps and Safari 16.0–16.3 compatibility (no WebAssembly `reference-types`).
+  - Reduce generic code bloat across `generic-btree`, `loro-common` (`CompactHashMap`/`CompactBTreeMap`/`compact_sort`, inline LEB128 writers), `loro-kv-store` (block-only LZ4 + `xxh32` frame codec), `loro-internal` (persistent HAMT `PersistentVvMap` for `ImVersionVector` under `wasm32 + compact-map`), and `loro-wasm` (removing `serde-wasm-bindgen` / `tracing-wasm` / `flt2dec` in favor of `ryu` `small` + direct JS conversions, lightweight `ConsoleSubscriber`, and caught `JSON` helpers).
+
+### Patch Changes
+
+- c16f356: Keep `applyDelta` style changes in sync when a selection starts or ends inside an emoji. The stored change and the event both cover the complete character, matching `mark` and `unmark` (#1370).
+- 25a1f72: `getCursorPos` no longer panics on a document imported from a shallow snapshot when the cursor's character was deleted by the op at the shallow root. It now returns the history-cleared error, as it already did for characters deleted by earlier ops.
+- a6a06be: `mark`/`unmark` now snap UTF-16 or UTF-8 positions inside a Unicode code point to the enclosing code point boundaries (rounding `start` down and `end` up). Before, such a mark was accepted locally as a zero-length style whose update other peers could not import.
+- c5d8ab4: Recover documents and updates from older Loro versions that recorded an empty style when a selection split a character (#1370). Import keeps the original text, formatting and later edits. Readers that reject the old style still need to upgrade.
+- 827554e: Fix UndoManager errors when undoing or redoing the removal of a movable-list child that contains marked text (#1394).
+
+  Keep concurrent text deletions when undoing typing in a deleted tree node (#1383).
+
+  Keep older edits in nested children undoable after repeated undo/redo of a parent deletion (#1396).
+
+  Keep the original and its undo-created copy distinct when a remote move brings a movable-list child back. Undoing another removal of that item no longer appends its text twice. Preserve collaborators' text styles when undo restores a tree node or mergeable child.
+
+- 6b2e8d7: Fix undo, redo and revert when one map edit hides a mergeable child and restores another. The restored child could lose its contents or an edit could fail with a deleted-container error (#1361).
+
 ## 1.20.0
 
 ### Minor Changes
